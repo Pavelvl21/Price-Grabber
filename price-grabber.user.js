@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         Price Grabber[21vek.by, sila.by, ozon.by, onliner.by, dns-shop.by, emall.by, atlant-td.by]
+// @name         Price Grabber[21vek.by, sila.by, ozon.by, onliner.by, dns-shop.by, emall.by, atlant-td.by, newton.by]
 // @namespace    http://tampermonkey.net/
-// @version      2.1.5
+// @version      2.1.7
 // @description  Сбор названий и цен товаров со страниц каталога
 // @author       Pavelvl21
 // @match        https://www.21vek.by/*
@@ -14,6 +14,8 @@
 // @match        https://www.emall.by/*
 // @match        https://atlant-td.by/*
 // @match        https://www.atlant-td.by/*
+// @match        https://newton.by/*
+// @match        https://www.newton.by/*
 // @grant        none
 // @require      https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js
 // @updateURL    https://github.com/Pavelvl21/Price-Grabber/raw/refs/heads/main/price-grabber.meta.js
@@ -28,7 +30,7 @@
     BTN_SIZE: 50,
     BTN_EXPANDED_WIDTH: 180,
     BTN_COLOR_GRADIENT: 'linear-gradient(145deg, #f6d365 0%, #fda085 100%)',
-    FONT_URL: 'https://fonts.googleapis.com/css2?family=Poppins:wght@800&display=swap',
+    FONT_URL: 'https://fonts.googleapis.com/css2?family=Poppins:wght@900&display=swap',
     NUMERIC_HEADERS: ['Цена', 'Цена со скидкой', 'Цена без скидки'],
     DEFAULTS: {
       ADD_BATCH_SIZE: 6,
@@ -50,6 +52,24 @@
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const randBetween = (min, max) => min + Math.random() * (max - min);
   const nowFilenameStamp = () => (new Date()).toISOString().replace(/[:.]/g, '-');
+
+  // Принудительные стили (с !important), чтобы сайт не переопределял
+  const forceStyle = (el, styles) => {
+    Object.entries(styles).forEach(([prop, val]) => {
+      el.style.setProperty(prop, String(val), 'important');
+    });
+  };
+
+  // Единый шрифт для кнопки, иконки и текста
+  const FORCED_FONT = {
+    'font-family': "'Poppins', sans-serif",
+    'font-weight': '800',
+    'font-style': 'normal',
+    'font-synthesis': 'weight',
+    'letter-spacing': 'normal',
+    'text-transform': 'none',
+    'line-height': '1'
+  };
 
   // Подключение шрифта
   const ensureFont = () => {
@@ -85,7 +105,6 @@
       border: 'none',
       borderRadius: '15px',
       cursor: 'pointer',
-      fontWeight: '900',
       fontSize: '16px',
       transition: 'all 0.28s ease, transform 0.16s',
       overflow: 'hidden',
@@ -93,18 +112,18 @@
       alignItems: 'center',
       justifyContent: 'center',
       boxShadow: '0 5px 15px rgba(245, 158, 11, 0.4)',
-      fontFamily: "'Poppins', sans-serif",
       top: '50%',
       padding: '0'
     });
+    forceStyle(btnElement, FORCED_FONT);
 
     btnElement.innerHTML = '';
 
     const icon = document.createElement('span');
     icon.textContent = iconText;
     styleCenter(icon);
-    icon.style.fontSize = '16px';
     icon.style.transition = 'all 0.28s ease';
+    forceStyle(icon, { ...FORCED_FONT, 'font-size': '16px', 'color': '#000' });
     btnElement.appendChild(icon);
 
     const text = document.createElement('span');
@@ -113,13 +132,11 @@
     Object.assign(text.style, {
       whiteSpace: 'nowrap',
       opacity: '0',
-      color: '#000',
-      fontSize: '14px',
-      fontWeight: '800',
-      textShadow: '1px 1px 0px rgba(255,255,255,0.3)',
       pointerEvents: 'none',
       transition: 'all 0.28s ease',
+      textShadow: '1px 1px 0px rgba(255,255,255,0.3)'
     });
+    forceStyle(text, { ...FORCED_FONT, 'font-size': '14px', 'color': '#000' });
     btnElement.appendChild(text);
 
     const enter = () => {
@@ -705,6 +722,63 @@
     return products;
   };
 
+  // Сбор данных: newton.by
+  const collectDataNewton = () => {
+    const products = [];
+    const seenNames = new Set();
+
+    const productCards = $$('.catalog_item');
+
+    if (!productCards.length) {
+      console.warn('No product cards found on newton.by');
+      return products;
+    }
+
+    // Разбор цены из .price, где копейки лежат в отдельном <i>
+    const parseNewtonCurrentPrice = (priceEl) => {
+      if (!priceEl) return 0;
+      const kopekEl = priceEl.querySelector('i');
+      if (kopekEl) {
+        // Берём текст до <i> — это рубли (могут быть с пробелами-разделителями)
+        const rublesRaw = priceEl.childNodes[0]?.textContent?.trim() || '';
+        const rubles = formatPrice(rublesRaw);
+        const kopeks = parseInt(kopekEl.textContent.trim(), 10) || 0;
+        return +(rubles + kopeks / 100).toFixed(2);
+      }
+      return formatPrice(priceEl.textContent);
+    };
+
+    productCards.forEach(card => {
+      try {
+        const titleLink = card.querySelector('.catalog_item_title a');
+        if (!titleLink) return;
+
+        let name = (titleLink.getAttribute('title') || titleLink.textContent || '').trim();
+        if (!name) return;
+
+        if (seenNames.has(name)) return;
+        seenNames.add(name);
+
+        const priceEl = card.querySelector('.catalog_item_price .price:not(.old)');
+        const oldPriceEl = card.querySelector('.catalog_item_price .price.old');
+
+        const currentPrice = parseNewtonCurrentPrice(priceEl);
+        const oldPrice = oldPriceEl ? formatPrice(oldPriceEl.textContent) : currentPrice;
+
+        products.push({
+          'Наименование': name,
+          'Цена без скидки': oldPrice || currentPrice,
+          'Цена со скидкой': currentPrice
+        });
+
+      } catch (e) {
+        console.error('Error processing newton.by product card:', e);
+      }
+    });
+
+    return products;
+  };
+
   // Форматирование числовых колонок в Excel
   const formatNumericColumns = (ws) => {
     if (!ws['!ref']) return;
@@ -750,6 +824,7 @@
     const isDnsShop = location.hostname.includes('dns-shop.by');
     const isEmall = location.hostname.includes('emall.by');
     const isAtlant = location.hostname.includes('atlant-td.by');
+    const isNewton = location.hostname.includes('newton.by');
     let products = [];
 
     if (isSila) {
@@ -764,6 +839,8 @@
       products = collectDataEmall();
     } else if (isAtlant) {
       products = collectDataAtlant();
+    } else if (isNewton) {
+      products = collectDataNewton();
     } else {
       products = collectData21vek();
     }
@@ -786,6 +863,7 @@
     else if (isDnsShop) site = 'dns-shop';
     else if (isEmall) site = 'emall';
     else if (isAtlant) site = 'atlant-td';
+    else if (isNewton) site = 'newton';
 
     const filename = `Товары_${site}_${nowFilenameStamp()}.xlsx`;
     try {
