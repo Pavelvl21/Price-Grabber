@@ -30,7 +30,7 @@
     BTN_SIZE: 50,
     BTN_EXPANDED_WIDTH: 180,
     BTN_COLOR_GRADIENT: 'linear-gradient(145deg, #f6d365 0%, #fda085 100%)',
-    FONT_URL: 'https://fonts.googleapis.com/css2?family=Poppins:wght@900&display=swap',
+    FONT_URL: 'https://fonts.googleapis.com/css2?family=Poppins:wght@800&display=swap',
     NUMERIC_HEADERS: ['Цена', 'Цена со скидкой', 'Цена без скидки'],
     DEFAULTS: {
       ADD_BATCH_SIZE: 6,
@@ -215,7 +215,7 @@
         position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
         background: 'rgba(0,0,0,0.25)', zIndex: '99998',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        fontSize: '28px', fontWeight: '900', color: '#fff',
+        fontSize: '28px', fontWeight: '800', color: '#fff',
         fontFamily: "'Courier New', monospace", userSelect: 'none',
       });
       const txt = document.createElement('div');
